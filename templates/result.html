@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Phishing analysis results — see the risk score, detected threats, and safety tips.">
+    <title>Analysis Result — Phishing Mail Detector</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+</head>
+<body>
+
+    <!-- Background Effects -->
+    <div class="bg-grid"></div>
+    <div class="bg-orb bg-orb--cyan"></div>
+    <div class="bg-orb bg-orb--purple"></div>
+
+    <div class="container">
+
+        <!-- Back Button -->
+        <a href="/" class="btn btn--back">← Analyze Another Email</a>
+
+        <!-- Header -->
+        <header class="header">
+            <div class="header__icon">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                </svg>
+            </div>
+            <h1 class="header__title">Analysis Complete</h1>
+            <p class="header__subtitle">Here's what we found in your email</p>
+        </header>
+
+        <!-- Risk Score Card -->
+        <div class="card">
+            <div class="score-section">
+                {% set score = result.risk_score %}
+                {% set circumference = 2 * 3.14159 * 72 %}
+                {% set offset = circumference - (score / 100) * circumference %}
+
+                {% if result.verdict == "Safe" %}
+                    {% set ring_color = "#10b981" %}
+                    {% set verdict_class = "verdict--safe" %}
+                    {% set verdict_icon = "✅" %}
+                {% elif result.verdict == "Suspicious" %}
+                    {% set ring_color = "#f59e0b" %}
+                    {% set verdict_class = "verdict--suspicious" %}
+                    {% set verdict_icon = "⚠️" %}
+                {% else %}
+                    {% set ring_color = "#ef4444" %}
+                    {% set verdict_class = "verdict--phishing" %}
+                    {% set verdict_icon = "🚨" %}
+                {% endif %}
+
+                <div class="score-ring" id="score-ring" data-score="{{ score }}">
+                    <svg viewBox="0 0 160 160">
+                        <circle class="score-ring__bg" cx="80" cy="80" r="72"></circle>
+                        <circle
+                            class="score-ring__fill"
+                            cx="80" cy="80" r="72"
+                            stroke="{{ ring_color }}"
+                            stroke-dasharray="{{ circumference }}"
+                            stroke-dashoffset="{{ circumference }}"
+                            data-target-offset="{{ offset }}"
+                            id="score-fill"
+                        ></circle>
+                    </svg>
+                    <div class="score-ring__value">
+                        <span class="score-ring__number" style="color: {{ ring_color }};" id="score-number">0</span>
+                        <span class="score-ring__label">/ 100</span>
+                    </div>
+                </div>
+
+                <div class="{{ verdict_class }} verdict">
+                    {{ verdict_icon }} {{ result.verdict }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Detected Indicators -->
+        <div class="card" style="animation-delay: 0.15s;">
+            <div class="card__title">
+                <span class="card__title-icon">🔍</span>
+                Detected Indicators
+            </div>
+
+            {% if result.reasons %}
+                <ul class="reasons-list">
+                    {% for reason in result.reasons %}
+                        <li class="reasons-list__item">
+                            <span class="reasons-list__icon">⚠</span>
+                            {{ reason }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <div class="no-reasons">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <p>No phishing indicators detected.</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Safety Tips -->
+        <div class="card" style="animation-delay: 0.3s;">
+            <div class="card__title">
+                <span class="card__title-icon">💡</span>
+                Safety Tips
+            </div>
+            <ul class="tips-list">
+                {% for tip in result.tips %}
+                    <li class="tips-list__item">
+                        <span class="tips-list__icon">✓</span>
+                        {{ tip }}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <!-- Analyze Another -->
+        <div style="text-align: center; margin-top: 32px;">
+            <a href="/" class="btn btn--primary" style="display: inline-flex; width: auto;">
+                🔍 Analyze Another Email
+            </a>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>Phishing Mail Detector &mdash; Rule-Based Email Analysis</p>
+        </footer>
+    </div>
+
+    <script>
+        // ── Animate score ring & number on load ──────────────────────────
+        document.addEventListener("DOMContentLoaded", () => {
+            const fill = document.getElementById("score-fill");
+            const numberEl = document.getElementById("score-number");
+            const targetScore = parseInt(document.getElementById("score-ring").dataset.score, 10);
+            const targetOffset = parseFloat(fill.dataset.targetOffset);
+
+            // Animate ring fill
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    fill.style.strokeDashoffset = targetOffset;
+                }, 100);
+            });
+
+            // Animate number count-up
+            const duration = 1500;
+            const start = performance.now();
+            const step = (now) => {
+                const elapsed = now - start;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                numberEl.textContent = Math.round(eased * targetScore);
+                if (progress < 1) requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+        });
+    </script>
+</body>
+</html>
